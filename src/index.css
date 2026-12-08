@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-deva: "Noto Sans Devanagari", "Inter", sans-serif;
+  --color-brand-50: #f4fbf5;
+  --color-brand-100: #e6f6e9;
+  --color-brand-200: #cdeed3;
+  --color-brand-300: #a4dfb0;
+  --color-brand-400: #74c987;
+  --color-brand-500: #48ad61;
+  --color-brand-600: #318a49;
+  --color-brand-700: #276d3b;
+  --color-brand-800: #1f5530;
+  --color-brand-900: #17402a;
+  --color-brand-950: #0e2b1b;
+  --color-ink: #1f2937;
+  --shadow-soft: 0 8px 30px -12px rgba(23, 64, 42, 0.18);
+  --shadow-lift: 0 18px 40px -16px rgba(23, 64, 42, 0.28);
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+html[lang="ne"] body { font-family: var(--font-deva); }
+body { @apply bg-white text-ink antialiased; overflow-x: hidden; }
+img { max-width: 100%; }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 min-h-11; }
+  .btn-primary { @apply bg-brand-800 text-white hover:bg-brand-900 shadow-sm; }
+  .btn-soft { @apply bg-brand-100 text-brand-900 hover:bg-brand-200; }
+  .btn-outline { @apply border border-brand-300 bg-white text-brand-900 hover:bg-brand-50; }
+  .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
+  .btn-ghost { @apply text-brand-900 hover:bg-brand-100; }
+  .btn-sm { @apply px-3 py-1.5 text-xs min-h-9; }
+  .card { @apply rounded-2xl border border-brand-100 bg-white shadow-soft; }
+  .input { @apply w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-gray-400 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100 min-h-11; }
+  .input-error { @apply border-red-400 focus:border-red-500 focus:ring-red-100; }
+  .label { @apply mb-1.5 block text-sm font-medium text-gray-700; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .section { @apply px-4 py-12 sm:px-6 md:py-24; }
+  .container-x { @apply mx-auto w-full max-w-7xl; }
+  .th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 whitespace-nowrap; }
+  .td { @apply px-4 py-3 text-sm align-middle; }
+}
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
