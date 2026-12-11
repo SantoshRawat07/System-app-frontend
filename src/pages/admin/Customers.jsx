@@ -5,12 +5,33 @@ import { useLang } from '../../context/LangContext';
 import { useToast } from '../../context/ToastContext';
 import { useDebounce, useFetch } from '../../hooks/useApi';
 import api, { errMsg, toFormData } from '../../services/api';
+import PurchaseList from '../../components/PurchaseList';
 import { Avatar, Badge, ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageLoader, PasswordInput, Pagination, SearchSelect, Spinner, StatusBadge } from '../../components/ui';
-import { applyServerErrors, EMAIL_RE, fmtDate, fmtDateTime, PHONE_RE } from '../../utils/format';
+import { applyServerErrors, EMAIL_RE, fmtDate, fmtDateTime, fmtMoney, PHONE_RE } from '../../utils/format';
+
+// Purchases and bonus of one customer, shown inside the customer details window.
+function CustomerBonus({ id }) {
+  const { t, lang } = useLang();
+  const { data, loading } = useFetch(`/admin/customers/${id}/bonus`);
+  if (loading) return <PageLoader />;
+  if (!data) return null;
+  const b = data.bonus;
+  return (
+    <div className="space-y-3 border-t border-gray-100 pt-4">
+      <h3 className="text-sm font-semibold text-brand-900">{t('bonus.customerBonus')}</h3>
+      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        {[[t('bonus.spent'), b.totalSpent], [t('bonus.earned'), b.totalEarned], [t('bonus.available'), b.available], [t('bonus.withdrawn'), b.withdrawn]].map(([k, v]) => (
+          <div key={k} className="rounded-xl bg-brand-50/60 p-3"><dt className="text-xs text-gray-500">{k}</dt><dd className="mt-0.5 font-bold text-brand-900">{fmtMoney(v, lang)}</dd></div>
+        ))}
+      </dl>
+      {data.purchases.length > 0 && <PurchaseList items={data.purchases} scope="admin" showBonus showStaff />}
+    </div>
+  );
+}
 
 const TypeBadge = ({ c }) => {
   const { t } = useLang();
-  return c.memberId ? <Badge color="blue">{t('admin.viaMember')}</Badge> : <Badge color="gray">{t('admin.independent')}</Badge>;
+  return c.memberId ? <Badge color="blue">{t('admin.viaMember')}</Badge> : c.referredBy ? <Badge color="green">{t('admin.viaCustomer')} · {c.referredBy.customerNo}</Badge> : <Badge color="gray">{t('admin.independent')}</Badge>;
 };
 
 export default function Customers() {
@@ -45,9 +66,9 @@ export default function Customers() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-[1fr_auto_auto_16rem_auto]">
-        <div className="relative col-span-2 xl:col-span-1"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><input value={q} onChange={reset(setQ)} placeholder={`${t('common.fullName')}, ${t('common.email')}, ${t('common.phone')}`} className="input pl-10" aria-label={t('common.search')} /></div>
+        <div className="relative col-span-2 xl:col-span-1"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><input value={q} onChange={reset(setQ)} placeholder={`${t('admin.customerNo')}, ${t('common.fullName')}, ${t('common.email')}, ${t('common.phone')}`} className="input pl-10" aria-label={t('common.search')} /></div>
         <select value={status} onChange={reset(setStatus)} className="input" aria-label={t('common.status')}><option value="">{t('admin.allStatus')}</option><option value="active">{t('common.active')}</option><option value="inactive">{t('common.inactive')}</option></select>
-        <select value={type} onChange={reset(setType)} className="input" aria-label={t('admin.regType')}><option value="">{t('admin.allTypes')}</option><option value="member">{t('admin.viaMember')}</option><option value="independent">{t('admin.independent')}</option></select>
+        <select value={type} onChange={reset(setType)} className="input" aria-label={t('admin.regType')}><option value="">{t('admin.allTypes')}</option><option value="member">{t('admin.viaMember')}</option><option value="customer">{t('admin.viaCustomer')}</option><option value="independent">{t('admin.independent')}</option></select>
         <div className="col-span-2 xl:col-span-1"><SearchSelect options={memberOpts} value={memberId} onChange={(v) => { setMemberId(v); setPage(1); }} placeholder={`${t('common.member')}: ${t('common.all')}`} allowClear clearLabel={t('common.all')} searchPlaceholder={t('auth.searchMember')} /></div>
         <button className="btn btn-primary col-span-2 xl:col-span-1" onClick={() => setEditing({})}><Plus className="h-4 w-4" />{t('admin.addCustomer')}</button>
       </div>
@@ -63,10 +84,10 @@ export default function Customers() {
                 <tbody className="block divide-y divide-gray-100 sm:table-row-group">
                   {data.items.map((c) => (
                     <tr key={c._id} className="block hover:bg-brand-50/40 sm:table-row">
-                      <td className="td block sm:table-cell"><div className="flex items-center gap-3"><Avatar src={c.photo} name={c.fullName} /><div className="min-w-0"><p className="font-medium text-gray-900">{c.fullName}</p><p className="truncate text-xs text-gray-500">{c.email}</p><div className="mt-1 flex gap-1 sm:hidden"><StatusBadge status={c.status} /><TypeBadge c={c} /></div></div></div></td>
+                      <td className="td block sm:table-cell"><div className="flex items-center gap-3"><Avatar src={c.photo} name={c.fullName} /><div className="min-w-0"><p className="font-medium text-gray-900">{c.fullName}</p><p className="font-mono text-xs font-semibold text-brand-700">{c.customerNo}</p><p className="truncate text-xs text-gray-500">{c.email}</p><div className="mt-1 flex gap-1 sm:hidden"><StatusBadge status={c.status} /><TypeBadge c={c} /></div></div></div></td>
                       <td className="td hidden text-gray-600 lg:table-cell">{c.phone}</td>
                       <td className="td hidden sm:table-cell"><TypeBadge c={c} /></td>
-                      <td className="td hidden text-gray-700 md:table-cell">{c.memberId?.fullName || '—'}</td>
+                      <td className="td hidden text-gray-700 md:table-cell">{c.memberId?.fullName || (c.referredBy ? `${c.referredBy.fullName} (${c.referredBy.customerNo})` : '—')}</td>
                       <td className="td hidden text-gray-600 md:table-cell">{fmtDate(c.createdAt, lang)}</td>
                       <td className="td hidden sm:table-cell"><StatusBadge status={c.status} /></td>
                       <td className="td block !pt-0 sm:table-cell sm:!pt-3"><div className="flex justify-end gap-2 sm:gap-1">
@@ -86,16 +107,17 @@ export default function Customers() {
       </div>
 
       <CustomerForm key={editing?._id || (editing ? 'new' : 'none')} customer={editing} memberOpts={memberOpts} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />
-      <Modal open={!!viewing} onClose={() => setViewing(null)} title={t('admin.customerDetails')} footer={<button className="btn btn-primary" onClick={() => setViewing(null)}>{t('common.close')}</button>}>
+      <Modal open={!!viewing} wide onClose={() => setViewing(null)} title={t('admin.customerDetails')} footer={<button className="btn btn-primary" onClick={() => setViewing(null)}>{t('common.close')}</button>}>
         {viewing && (
           <div className="space-y-4">
             <div className="flex items-center gap-4"><Avatar src={viewing.photo} name={viewing.fullName} size="h-16 w-16" text="text-xl" /><div><p className="text-lg font-semibold">{viewing.fullName}</p><div className="mt-1 flex gap-2"><StatusBadge status={viewing.status} /><TypeBadge c={viewing} /></div></div></div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              {[[t('common.email'), viewing.email], [t('common.phone'), viewing.phone], [t('common.address'), viewing.address], [t('admin.registeredOn'), fmtDateTime(viewing.createdAt, lang)],
+              {[[t('admin.customerNo'), viewing.customerNo], ...(viewing.referredBy ? [[t('auth.referredBy'), `${viewing.referredBy.fullName} (${viewing.referredBy.customerNo})`]] : []), [t('common.email'), viewing.email], [t('common.phone'), viewing.phone], [t('common.address'), viewing.address], [t('admin.registeredOn'), fmtDateTime(viewing.createdAt, lang)],
                 [t('dash.lastLogin'), fmtDateTime(viewing.lastLoginAt, lang)], [t('admin.assignMember'), viewing.memberId ? `${viewing.memberId.fullName} (${viewing.memberId.designation || ''})` : t('admin.noMemberOpt')]].map(([k, v]) => (
                 <div key={k} className="rounded-xl bg-brand-50/60 p-3"><dt className="text-xs text-gray-500">{k}</dt><dd className="mt-0.5 break-words font-medium text-gray-800">{v || '—'}</dd></div>
               ))}
             </dl>
+            <CustomerBonus id={viewing._id} />
           </div>
         )}
       </Modal>

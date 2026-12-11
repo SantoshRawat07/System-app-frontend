@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BookOpen, Briefcase, Home, Mail, Menu, Phone, Sparkles, UserRound, Users, X, Heart } from 'lucide-react';
+import { BookOpen, Briefcase, Home, Mail, Menu, Phone, Sparkles, UserRound, Users, X, Heart, Store } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
@@ -86,6 +86,7 @@ export default function PublicLayout() {
           </nav>
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
+            <Link to="/market" aria-label={t('nav.market')} className="btn btn-soft btn-sm !px-2.5"><Store className="h-4 w-4" /><span className="hidden sm:inline">{t('nav.market')}</span></Link>
             <Link to={accountTo} className="btn btn-primary btn-sm hidden md:inline-flex"><UserRound className="h-4 w-4" />{accountLabel}</Link>
             <button className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-900 hover:bg-brand-100 xl:hidden" onClick={() => setMenu((m) => !m)} aria-label={t('nav.menu')} aria-expanded={menu}>
               {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

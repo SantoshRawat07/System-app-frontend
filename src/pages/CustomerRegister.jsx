@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { UserCheck, UserPlus, UserRound } from 'lucide-react';
+import { UserCheck, UserPlus, UserRound, Users } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -9,7 +9,7 @@ import { useFetch } from '../hooks/useApi';
 import AuthShell from '../components/AuthShell';
 import { Field, ImageUpload, PasswordInput, SearchSelect, Spinner } from '../components/ui';
 import { errMsg, toFormData } from '../services/api';
-import { applyServerErrors, EMAIL_RE, PHONE_RE } from '../utils/format';
+import { applyServerErrors, EMAIL_RE, PHONE_RE, digits10 } from '../utils/format';
 
 export default function CustomerRegister() {
   const { t, field } = useLang();
@@ -20,6 +20,7 @@ export default function CustomerRegister() {
   const [mode, setMode] = useState('independent'); // 'member' | 'independent'
   const [memberId, setMemberId] = useState('');
   const [memberErr, setMemberErr] = useState('');
+  const [refNo, setRefNo] = useState('');
   const [photo, setPhoto] = useState(null);
   const { register, handleSubmit, watch, setError, formState: { errors, isSubmitting } } = useForm({
     defaultValues: { fullName: '', email: '', phone: '', password: '', confirmPassword: '', address: '' },
@@ -29,13 +30,15 @@ export default function CustomerRegister() {
 
   const onSubmit = async (v) => {
     if (mode === 'member' && !memberId) { setMemberErr(t('auth.memberRequired')); return; }
+    if (mode === 'customer' && !refNo.trim()) { setMemberErr(t('auth.refRequired')); return; }
     setMemberErr('');
     try {
-      await registerCustomer(toFormData({ ...v, memberId: mode === 'member' ? memberId : '', photo }));
+      await registerCustomer(toFormData({ ...v, memberId: mode === 'member' ? memberId : '', referrerNo: mode === 'customer' ? refNo.trim() : '', photo }));
       toast.success(t('auth.registered'));
       navigate('/account', { replace: true });
     } catch (e) {
-      if (!applyServerErrors(e, setError, t)) toast.error(errMsg(e, t('common.errorGeneric')));
+      if (e.response?.data?.errors?.referrerNo) setMemberErr(e.response.data.errors.referrerNo);
+      else if (!applyServerErrors(e, setError, t)) toast.error(errMsg(e, t('common.errorGeneric')));
     }
   };
 
@@ -52,10 +55,17 @@ export default function CustomerRegister() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
         <fieldset>
           <legend className="label">{t('auth.regOption')}</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <Option value="member" icon={UserCheck} title={t('auth.optMember')} desc={t('auth.optMemberDesc')} />
+            <Option value="customer" icon={Users} title={t('auth.optCustomer')} desc={t('auth.optCustomerDesc')} />
             <Option value="independent" icon={UserRound} title={t('auth.optIndependent')} desc={t('auth.optIndependentDesc')} />
           </div>
+          {mode === 'customer' && (
+            <div className="mt-3">
+              <input value={refNo} onChange={(e) => { setRefNo(e.target.value); setMemberErr(''); }} placeholder="ABRP-C-100" autoCapitalize="characters" className={`input font-mono ${memberErr ? 'input-error' : ''}`} aria-label={t('auth.optCustomer')} />
+              {memberErr ? <p role="alert" className="mt-1 text-xs text-red-600">{memberErr}</p> : <p className="mt-1 text-xs text-gray-500">{t('auth.refHint')}</p>}
+            </div>
+          )}
           {mode === 'member' && (
             <div className="mt-3">
               <SearchSelect options={options} value={memberId} onChange={(v) => { setMemberId(v); setMemberErr(''); }} invalid={!!memberErr} />
@@ -72,7 +82,7 @@ export default function CustomerRegister() {
             <input id="r-email" type="email" autoComplete="email" className={`input ${errors.email ? 'input-error' : ''}`} {...register('email', { required: t('validation.required'), pattern: { value: EMAIL_RE, message: t('validation.email') } })} />
           </Field>
           <Field label={t('common.phone')} htmlFor="r-phone" error={errors.phone?.message}>
-            <input id="r-phone" type="tel" inputMode="tel" autoComplete="tel" className={`input ${errors.phone ? 'input-error' : ''}`} {...register('phone', { required: t('validation.required'), pattern: { value: PHONE_RE, message: t('validation.phone') } })} />
+            <input id="r-phone" type="tel" inputMode="numeric" maxLength={10} onInput={digits10} placeholder="98XXXXXXXX" autoComplete="tel" className={`input ${errors.phone ? 'input-error' : ''}`} {...register('phone', { required: t('validation.required'), pattern: { value: PHONE_RE, message: t('validation.phone') } })} />
           </Field>
           <Field label={t('common.password')} htmlFor="r-pass" error={errors.password?.message}>
             <PasswordInput id="r-pass" autoComplete="new-password" invalid={!!errors.password}

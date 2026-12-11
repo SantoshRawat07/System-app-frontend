@@ -14,16 +14,17 @@ export const tokenStore = {
   clear: (scope) => { localStorage.removeItem(`nrk_${scope}_token`); sessionStorage.removeItem(`nrk_${scope}_token`); },
 };
 
-// Attach the right token: /admin/* uses the admin token, /customer/* the customer token.
+// Attach the right token: /admin/* uses the admin token, /staff/* the staff token, /customer/* the customer token.
+const scopeOf = (url) => (url.startsWith('/admin') ? 'admin' : url.startsWith('/staff') ? 'staff' : url.startsWith('/member') ? 'member' : url.startsWith('/customer') ? 'customer' : null);
 api.interceptors.request.use((cfg) => {
-  const scope = cfg.url.startsWith('/admin') ? 'admin' : cfg.url.startsWith('/customer') ? 'customer' : null;
+  const scope = scopeOf(cfg.url);
   if (scope) { const t = tokenStore.get(scope); if (t) cfg.headers.Authorization = `Bearer ${t}`; }
   return cfg;
 });
 api.interceptors.response.use((r) => r, (err) => {
   const url = err.config?.url || '';
-  if (err.response?.status === 401 && (url.startsWith('/admin') || url.startsWith('/customer'))) {
-    const scope = url.startsWith('/admin') ? 'admin' : 'customer';
+  if (err.response?.status === 401 && scopeOf(url)) {
+    const scope = scopeOf(url);
     tokenStore.clear(scope);
     window.dispatchEvent(new CustomEvent('nrk:unauthorized', { detail: scope }));
   }

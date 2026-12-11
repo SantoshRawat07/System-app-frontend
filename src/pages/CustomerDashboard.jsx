@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { CalendarDays, Clock, KeyRound, LogOut, Mail, MapPin, Pencil, Phone, ShieldCheck, UserCheck, UserRound } from 'lucide-react';
+import { CalendarDays, Clock, IdCard, KeyRound, Coins, Receipt, ShoppingCart, Users, Mail, MapPin, Pencil, Phone, ShieldCheck, UserCheck, UserRound, Store } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api, { errMsg, toFormData } from '../services/api';
+import { useFetch } from '../hooks/useApi';
 import { Avatar, Badge, Field, ImageUpload, Modal, PasswordInput, Spinner, StatusBadge } from '../components/ui';
-import { applyServerErrors, fmtDate, fmtDateTime, PHONE_RE } from '../utils/format';
+import CustomerBonus from '../components/CustomerBonus';
+import { MyOrders } from '../components/market';
+import { applyServerErrors, fill, fmtDate, fmtDateTime, fmtMoney, PHONE_RE } from '../utils/format';
 
 const Row = ({ icon: Icon, label, children }) => (
   <div className="flex gap-3 py-3">
@@ -17,34 +20,78 @@ const Row = ({ icon: Icon, label, children }) => (
   </div>
 );
 
-export default function CustomerDashboard() {
+function Referrals({ number }) {
+  const { t, lang } = useLang();
+  const { data } = useFetch('/customer/referrals');
+  return (
+    <section className="card p-4 sm:p-6">
+      <h2 className="font-semibold text-brand-900">{t('mem.myReferrals')}</h2>
+      <p className="mt-1 text-sm text-gray-600">{t('mem.yourNumber')}: <span className="font-mono font-semibold text-brand-700">{number}</span></p>
+      {data && (!data.items.length ? <p className="mt-3 text-sm text-gray-500">{t('mem.noReferrals')}</p> : (<>
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+          {[[t('mem.earnTotal'), data.earnings.total], [t('mem.earnPaid'), data.earnings.paid], [t('mem.earnPending'), data.earnings.pending]].map(([k, v]) => <div key={k} className="rounded-xl bg-brand-50/70 p-2"><dt className="text-[11px] text-gray-500">{k}</dt><dd className="font-bold text-brand-900">{fmtMoney(v, lang)}</dd></div>)}
+        </dl>
+        <ul className="mt-3 divide-y divide-gray-100">
+          {data.items.map((c) => <li key={c._id} className="flex items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0"><span className="font-medium text-gray-900">{c.fullName}</span> <span className="font-mono text-xs text-brand-700">{c.customerNo}</span><span className="block text-[11px] text-gray-400">{t('mem.refSpent')}: {fmtMoney(c.spent, lang)} · {fmtDate(c.createdAt, lang)}</span></span><span className="shrink-0 text-right"><span className="block text-[11px] text-gray-400">{t('mem.refMine')}</span><span className="font-semibold text-brand-900">{fmtMoney(c.mine, lang)}</span></span></li>)}
+        </ul>
+        <p className="mt-3 text-xs text-gray-500">{fill(t('mem.refEarnNote'), { p: data.earnings.share })}</p>
+      </>))}
+    </section>
+  );
+}
+
+function Overview() {
+  const { t, lang } = useLang();
+  const { customer } = useAuth();
+  const bonus = useFetch('/customer/bonus');
+  const orders = useFetch('/customer/orders');
+  const refs = useFetch('/customer/referrals');
+  const b = bonus.data?.bonus;
+  const m = customer.memberId;
+  const stats = [
+    ['/account/bonus', Coins, t('cust.bonusNow'), b ? fmtMoney(b.availableMine, lang) : '…'],
+    ['/account/bonus', Receipt, t('cust.purchases'), b ? fmtMoney(b.totalSpent, lang) : '…'],
+    ['/account/orders', ShoppingCart, t('cust.navOrders'), orders.data ? orders.data.bought.length : '…'],
+    ['/account/referrals', Users, t('cust.navReferrals'), refs.data ? refs.data.items.length : '…'],
+  ];
+  return (
+    <>
+      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:text-left">
+        <Avatar src={customer.photo} name={customer.fullName} size="h-20 w-20" text="text-2xl" />
+        <div className="flex-1">
+          <p className="text-sm text-brand-600">{t('dash.welcome')}</p>
+          <h2 className="text-2xl font-bold text-brand-900">{customer.fullName}</h2>
+          <p className="font-mono text-sm text-brand-700">{customer.customerNo}</p>
+          <div className="mt-2 flex flex-wrap justify-center gap-2 sm:justify-start"><StatusBadge status={customer.status} /><Badge color={m ? 'blue' : customer.referredBy ? 'green' : 'gray'}>{m ? t('dash.typeMember') : customer.referredBy ? `${t('admin.viaCustomer')} · ${customer.referredBy.customerNo}` : t('dash.typeIndependent')}</Badge></div>
+        </div>
+        <Link to="/market" className="btn btn-primary btn-sm"><Store className="h-4 w-4" />{t('mk.buySell')}</Link>
+      </motion.div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map(([to, Icon, label, value]) => (
+          <Link key={label} to={to} className="card flex min-w-0 flex-col gap-2 p-4 hover:border-brand-300">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700"><Icon className="h-5 w-5" /></span>
+            <span className="truncate text-lg font-bold text-brand-900">{value}</span><span className="text-xs text-gray-600">{label}</span>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Profile() {
   const { t, lang, field } = useLang();
-  const { customer, setCustomer, logoutCustomer } = useAuth();
+  const { customer, setCustomer } = useAuth();
   const toast = useToast();
-  const navigate = useNavigate();
   const [edit, setEdit] = useState(false);
   const [pw, setPw] = useState(false);
   const m = customer.memberId;
-
-  const logout = () => { logoutCustomer(); navigate('/'); };
   return (
-    <div className="bg-brand-50/60 px-4 py-8 sm:px-6 md:py-12">
-      <div className="container-x max-w-5xl">
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:text-left">
-          <Avatar src={customer.photo} name={customer.fullName} size="h-20 w-20" text="text-2xl" />
-          <div className="flex-1">
-            <p className="text-sm text-brand-600">{t('dash.welcome')}</p>
-            <h1 className="text-2xl font-bold text-brand-900">{customer.fullName}</h1>
-            <div className="mt-2 flex flex-wrap justify-center gap-2 sm:justify-start"><StatusBadge status={customer.status} /><Badge color={m ? 'blue' : 'gray'}>{m ? t('dash.typeMember') : t('dash.typeIndependent')}</Badge></div>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <button className="btn btn-soft btn-sm" onClick={() => setEdit(true)}><Pencil className="h-4 w-4" />{t('dash.editProfile')}</button>
-            <button className="btn btn-outline btn-sm" onClick={() => setPw(true)}><KeyRound className="h-4 w-4" />{t('dash.changePassword')}</button>
-            <button className="btn btn-outline btn-sm text-red-600" onClick={logout}><LogOut className="h-4 w-4" />{t('common.logout')}</button>
-          </div>
-        </motion.div>
-
-        <div className="mt-6 grid gap-6 md:grid-cols-2">
+    <>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button className="btn btn-soft btn-sm" onClick={() => setEdit(true)}><Pencil className="h-4 w-4" />{t('dash.editProfile')}</button>
+        <button className="btn btn-outline btn-sm" onClick={() => setPw(true)}><KeyRound className="h-4 w-4" />{t('dash.changePassword')}</button>
+      </div>
+        <div className="grid gap-6 md:grid-cols-2">
           <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="card p-6">
             <h2 className="mb-2 font-semibold text-brand-900">{t('dash.profile')}</h2>
             <div className="divide-y divide-gray-100">
@@ -58,8 +105,10 @@ export default function CustomerDashboard() {
           <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }} className="card p-6">
             <h2 className="mb-2 font-semibold text-brand-900">{t('dash.regInfo')}</h2>
             <div className="divide-y divide-gray-100">
+              <Row icon={IdCard} label={t('dash.customerNo')}><span className="font-mono">{customer.customerNo}</span></Row>
+              {customer.referredBy && <Row icon={IdCard} label={t('auth.referredBy')}>{customer.referredBy.fullName} <span className="font-mono text-xs text-gray-500">{customer.referredBy.customerNo}</span></Row>}
               <Row icon={CalendarDays} label={t('dash.regDate')}>{fmtDate(customer.createdAt, lang)}</Row>
-              <Row icon={UserCheck} label={t('dash.regType')}>{m ? t('dash.typeMember') : t('dash.typeIndependent')}</Row>
+              <Row icon={UserCheck} label={t('dash.regType')}>{m ? t('dash.typeMember') : customer.referredBy ? `${t('admin.viaCustomer')} · ${customer.referredBy.customerNo}` : t('dash.typeIndependent')}</Row>
               <Row icon={ShieldCheck} label={t('dash.accountStatus')}><StatusBadge status={customer.status} /></Row>
               <Row icon={Clock} label={t('dash.lastLogin')}>{fmtDateTime(customer.lastLoginAt, lang)}</Row>
             </div>
@@ -79,9 +128,22 @@ export default function CustomerDashboard() {
             ) : <p className="text-sm text-gray-500">{t('dash.noMember')}</p>}
           </motion.section>
         </div>
-      </div>
       <EditProfile open={edit} onClose={() => setEdit(false)} customer={customer} onSaved={(c) => { setCustomer(c); setEdit(false); toast.success(t('common.saved')); }} />
       <ChangePassword open={pw} onClose={() => setPw(false)} />
+    </>
+  );
+}
+
+// section comes from the route: overview, orders, bonus, referrals or profile.
+export default function CustomerDashboard({ section = 'overview' }) {
+  const { customer } = useAuth();
+  return (
+    <div className="space-y-5">
+      {section === 'overview' && <Overview />}
+      {section === 'orders' && <MyOrders />}
+      {section === 'bonus' && <CustomerBonus />}
+      {section === 'referrals' && <Referrals number={customer.customerNo} />}
+      {section === 'profile' && <Profile />}
     </div>
   );
 }

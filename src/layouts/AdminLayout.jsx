@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, FileText, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBasket, Target, UserCog, Users, X } from 'lucide-react';
+import { ClipboardList, Store, Wallet, Banknote, PiggyBank, PieChart, Coins, ExternalLink, FileText, IdCard, LayoutDashboard, LogOut, Mail, Menu, Receipt, Settings, ShoppingBasket, Target, UserCog, Users, X } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
@@ -12,6 +12,15 @@ const NAV = [
   { to: '/admin', end: true, icon: LayoutDashboard, key: 'overview' },
   { to: '/admin/members', icon: UserCog, key: 'members' },
   { to: '/admin/customers', icon: Users, key: 'customers' },
+  { to: '/admin/purchases', icon: Receipt, key: 'purchases' },
+  { to: '/admin/market', icon: Store, key: 'market' },
+  { to: '/admin/orders', icon: ClipboardList, key: 'orders' },
+  { to: '/admin/bonus', icon: Coins, key: 'bonus' },
+  { to: '/admin/member-bonus', icon: PieChart, key: 'memberBonus' },
+  { to: '/admin/member-savings', icon: PiggyBank, key: 'memberSavings' },
+  { to: '/admin/investors', icon: Banknote, key: 'investors' },
+  { to: '/admin/expenses', icon: Wallet, key: 'expenses' },
+  { to: '/admin/staff', icon: IdCard, key: 'staff' },
   { to: '/admin/services', icon: ShoppingBasket, key: 'services' },
   { to: '/admin/objectives', icon: Target, key: 'objectives' },
   { to: '/admin/content', icon: FileText, key: 'content' },
