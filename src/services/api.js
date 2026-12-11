@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-export const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || '';
+// The live site talks to the backend on Render; VITE_API_ORIGIN overrides it. In development Vite proxies to localhost.
+export const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || (import.meta.env.PROD ? 'https://system-app-backend0.onrender.com' : '')).replace(/\/+$/, '');
 export const assetUrl = (p) => (!p ? '' : /^https?:/.test(p) ? p : `${API_ORIGIN}${p}`);
 
 const api = axios.create({ baseURL: `${API_ORIGIN}/api`, timeout: 20000 });
