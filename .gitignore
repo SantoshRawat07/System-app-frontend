@@ -1,3 +1,6 @@
 node_modules
 dist
+# secrets: never commit env files (.env.example holds placeholders only)
 .env
+.env.*
+!.env.example
